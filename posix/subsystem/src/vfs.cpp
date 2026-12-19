@@ -28,6 +28,11 @@ constexpr bool debugResolve = false;
 // Mount IDs are never freed.
 std::atomic<uint64_t> nextMountId{1};
 
+async::result<void> releaseSuperblock(FsSuperblock *superblock) {
+	if(co_await superblock->inactive())
+		delete superblock;
+}
+
 }
 
 
@@ -37,6 +42,22 @@ std::atomic<uint64_t> nextMountId{1};
 
 std::shared_ptr<MountView> MountView::createRoot(smarter::shared_ptr<FsLink, LinkRc> origin) {
 	return std::make_shared<MountView>(nextMountId.fetch_add(1, std::memory_order_relaxed), 0, nullptr, nullptr, std::move(origin), ViewPath{});
+}
+
+MountView::~MountView() {
+	if(!_origin)
+		return;
+
+	auto superblock = _origin->getTarget()->superblock();
+	_origin = nullptr;
+	async::detach(releaseSuperblock(superblock));
+}
+
+async::result<void> MountView::release() {
+	auto superblock = _origin->getTarget()->superblock();
+
+	_origin = nullptr;
+	co_await releaseSuperblock(superblock);
 }
 
 std::shared_ptr<MountView> MountView::getParent() const {

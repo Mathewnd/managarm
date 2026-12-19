@@ -83,6 +83,8 @@ struct MountView : std::enable_shared_from_this<MountView> {
 		deviceLink_{std::move(deviceLink)}
 	{ }
 
+	~MountView();
+
 	uint64_t mountId() const {
 		return mountId_;
 	}
@@ -135,6 +137,7 @@ struct MountView : std::enable_shared_from_this<MountView> {
 			uint64_t flags, ViewPath deviceLink = {});
 
 	async::result<std::expected<void, Error>> unmount(uint64_t flags);
+	async::result<void> release();
 
 	std::shared_ptr<MountView> getMount(smarter::shared_ptr<FsLink, LinkRc> link) const;
 
